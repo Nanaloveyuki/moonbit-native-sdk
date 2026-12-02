@@ -104,6 +104,67 @@ def build_archive(moon, module, target, package, cc):
     return archive
 
 
+def check_output_directory(output, artifacts, library):
+    if output == output.parent or output.name == ".." or output.is_symlink():
+        raise ValueError(f"{output}: choose a dedicated SDK output directory")
+    if not output.exists():
+        return
+    if not output.is_dir():
+        raise ValueError(f"{output}: SDK output must be a directory")
+    entries = {item.name: item for item in output.iterdir()}
+    if not entries:
+        return
+    identity = entries.get("abi.json")
+    if not identity or any(item.is_symlink() or not item.is_file() for item in entries.values()):
+        raise ValueError(f"{output}: existing output is not a dedicated SDK directory")
+    try:
+        previous = json.loads(identity.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{output}: cannot read existing SDK identity") from error
+    if not isinstance(previous, dict) or previous.get("library") != library:
+        raise ValueError(f"{output}: existing SDK belongs to another library; choose a separate output directory")
+    unexpected = entries.keys() - set(artifacts)
+    if unexpected:
+        raise ValueError(f"{output}: contains files outside this SDK: {', '.join(sorted(unexpected))}")
+
+
+def install_sdk_files(source, output, artifacts, library):
+    if output == output.parent or output.name == "..":
+        raise ValueError(f"{output}: choose a dedicated SDK output directory")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    transaction = output.with_name(f".{output.name}.sdk-publish")
+    try:
+        transaction.mkdir()
+    except FileExistsError as error:
+        raise ValueError(f"{output}: publication in progress or interrupted at {transaction}") from error
+    preserve_backup = False
+    try:
+        check_output_directory(output, artifacts, library)
+        candidate = transaction / "candidate"
+        candidate.mkdir()
+        for name in artifacts:
+            shutil.copy2(source / name, candidate / name)
+
+        previous = transaction / "previous"
+        try:
+            if output.exists():
+                output.rename(previous)
+            candidate.rename(output)
+        finally:
+            if previous.exists() and candidate.exists():
+                preserve_backup = True
+                try:
+                    if output.exists() or output.is_symlink():
+                        raise OSError("output was recreated during publication")
+                    previous.rename(output)
+                except OSError as error:
+                    raise OSError(f"{output}: could not restore previous SDK; backup retained at {previous}") from error
+                preserve_backup = False
+    finally:
+        if not preserve_backup:
+            shutil.rmtree(transaction)
+
+
 def publish(generator, manifest, archive, output, cc, baseline=None):
     if baseline:
         run(generator, "check", baseline, manifest)
@@ -117,12 +178,10 @@ def publish(generator, manifest, archive, output, cc, baseline=None):
             raise ValueError("an SDK must export at least one function")
         binary = link_sdk(archive, ready, ready, library, cc)
         verify_exports(binary, exports)
-        output.mkdir(parents=True, exist_ok=True)
         artifacts = (*SDK_FILES, binary.name)
         if WINDOWS:
             artifacts += (f"{library}.lib",)
-        for name in artifacts:
-            shutil.copy2(ready / name, output / name)
+        install_sdk_files(ready, output, artifacts, library)
     print(f"{library} ({RID}) -> {output}", flush=True)
     return library
 
@@ -219,7 +278,8 @@ def main():
         raise ValueError("the SDK builder supports Linux x64 and Windows x64")
     moon = tool("moon", "MOON")
     cc = tool("cl" if WINDOWS else "cc", None if WINDOWS else "MOON_CC")
-    output = options.output.resolve()
+    requested_output = options.output.absolute()
+    output = requested_output.parent.resolve() / requested_output.name
     with tempfile.TemporaryDirectory(prefix="moonbit-sdk-build-") as temp:
         work = Path(temp).resolve()
         generator = moon_artifact(moon, ROOT, ROOT / "_build" / "sdk-tools" / RID, "cmd/main")
