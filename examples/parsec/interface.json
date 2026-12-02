@@ -1,0 +1,61 @@
+{
+  "schema": 1,
+  "library": "mbsdk_parsec",
+  "threading": "serialized",
+  "statuses": {
+    "ok": 0,
+    "invalid_argument": 1,
+    "parse_failed": 2,
+    "invalid_utf8": 3,
+    "wrong_result_kind": 4,
+    "allocation_failed": 5
+  },
+  "functions": [
+    {
+      "name": "mbsdk_parsec_parse",
+      "implementation": "mbsdk_parsec_parse_impl",
+      "returns": "status",
+      "params": [
+        {"name": "input", "type": "utf8", "direction": "in", "ownership": "borrowed"},
+        {"name": "result", "type": "handle", "direction": "out", "ownership": "owned", "release": "mbsdk_parsec_free_result"}
+      ]
+    },
+    {
+      "name": "mbsdk_parsec_value",
+      "implementation": "mbsdk_parsec_value_impl",
+      "returns": "status",
+      "params": [
+        {"name": "result", "type": "handle", "direction": "in", "ownership": "borrowed"},
+        {"name": "name", "type": "utf8", "direction": "out", "ownership": "owned", "release": "mbsdk_parsec_free_text"},
+        {"name": "value", "type": "utf8", "direction": "out", "ownership": "owned", "release": "mbsdk_parsec_free_text"}
+      ]
+    },
+    {
+      "name": "mbsdk_parsec_error",
+      "implementation": "mbsdk_parsec_error_impl",
+      "returns": "status",
+      "params": [
+        {"name": "result", "type": "handle", "direction": "in", "ownership": "borrowed"},
+        {"name": "offset", "type": "i32", "direction": "out"},
+        {"name": "line", "type": "i32", "direction": "out"},
+        {"name": "column", "type": "i32", "direction": "out"}
+      ]
+    },
+    {
+      "name": "mbsdk_parsec_free_text",
+      "implementation": "mbsdk_parsec_free_text_impl",
+      "returns": "void",
+      "params": [
+        {"name": "text", "type": "utf8", "direction": "in", "ownership": "consumed"}
+      ]
+    },
+    {
+      "name": "mbsdk_parsec_free_result",
+      "implementation": "mbsdk_parsec_free_result_impl",
+      "returns": "void",
+      "params": [
+        {"name": "result", "type": "handle", "direction": "in", "ownership": "consumed"}
+      ]
+    }
+  ]
+}

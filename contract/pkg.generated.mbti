@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/moonbit-native-sdk/contract"
+
+// Values
+pub fn compare(Manifest, Manifest) -> Array[String]
+
+pub fn parse_baseline(StringView) -> Manifest raise ManifestError
+
+pub fn parse_manifest(StringView) -> Manifest raise ManifestError
+
+// Errors
+pub(all) suberror ManifestError {
+  InvalidManifest(String)
+}
+pub impl Show for ManifestError
+
+// Types and methods
+pub(all) struct Function {
+  name : String
+  implementation : String
+  returns : String
+  params : Array[Parameter]
+}
+
+pub(all) struct Manifest {
+  library : String
+  threading : String
+  statuses : Map[String, Int32]
+  functions : Array[Function]
+}
+pub fn Manifest::baseline(Self) -> String
+
+pub(all) struct Parameter {
+  name : String
+  kind : String
+  direction : String
+  ownership : String?
+  release : String?
+}
+
+// Type aliases
+
+// Traits

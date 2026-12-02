@@ -1,0 +1,8 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "Nanaloveyuki/moonbit-native-sdk/contract",
+  "Nanaloveyuki/moonbit-native-sdk/emit",
+}
+
+pkgtype(kind: "executable")

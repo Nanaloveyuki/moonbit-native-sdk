@@ -1,0 +1,12 @@
+import {
+  "Nanaloveyuki/parsec",
+  "Nanaloveyuki/parsec/char",
+  "Nanaloveyuki/parsec/lexer",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  "native-stub": [ "ffi.c" ],
+)

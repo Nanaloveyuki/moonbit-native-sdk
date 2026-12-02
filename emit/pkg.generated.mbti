@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/moonbit-native-sdk/emit"
+
+import {
+  "Nanaloveyuki/moonbit-native-sdk/contract",
+}
+
+// Values
+pub fn elf_exports(@contract.Manifest) -> String
+
+pub fn header(@contract.Manifest) -> String
+
+pub fn pinvoke(@contract.Manifest) -> String
+
+pub fn windows_exports(@contract.Manifest) -> String
+
+pub fn wrapper(@contract.Manifest) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

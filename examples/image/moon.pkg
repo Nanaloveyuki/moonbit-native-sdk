@@ -1,0 +1,9 @@
+import {
+  "Nanaloveyuki/image",
+}
+
+pkgtype(kind: "foreign_library")
+
+options(
+  "native-stub": [ "ffi.c" ],
+)

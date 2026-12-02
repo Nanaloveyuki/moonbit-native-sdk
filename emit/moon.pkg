@@ -1,0 +1,3 @@
+import {
+  "Nanaloveyuki/moonbit-native-sdk/contract",
+}

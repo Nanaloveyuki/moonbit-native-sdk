@@ -1,0 +1,14 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/moonbit-native-sdk-image-example"
+
+// Values
+pub fn decode_bytes(Bytes, ImageOutput) -> Int32
+
+// Errors
+
+// Types and methods
+type ImageOutput
+
+// Type aliases
+
+// Traits

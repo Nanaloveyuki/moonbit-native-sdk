@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/native-sdk-bytes/lib"
+
+// Values
+pub fn release(Pointer, UInt64) -> Unit
+
+pub fn transform(Pointer, UInt64, Pointer, Pointer) -> Int32
+
+pub fn version() -> UInt32
+
+// Errors
+
+// Types and methods
+type Pointer
+
+// Type aliases
+
+// Traits

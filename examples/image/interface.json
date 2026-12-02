@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "library": "mbsdk_image",
+  "threading": "serialized",
+  "statuses": {
+    "ok": 0,
+    "invalid_argument": 1,
+    "decode_failed": 2,
+    "allocation_failed": 3
+  },
+  "functions": [
+    {
+      "name": "mbsdk_image_decode",
+      "implementation": "mbsdk_image_decode_impl",
+      "returns": "status",
+      "params": [
+        {"name": "input", "type": "bytes", "direction": "in", "ownership": "borrowed"},
+        {"name": "width", "type": "i32", "direction": "out"},
+        {"name": "height", "type": "i32", "direction": "out"},
+        {"name": "pixels", "type": "bytes", "direction": "out", "ownership": "owned", "release": "mbsdk_image_free"}
+      ]
+    },
+    {
+      "name": "mbsdk_image_free",
+      "implementation": "mbsdk_image_free_impl",
+      "returns": "void",
+      "params": [
+        {"name": "pixels", "type": "bytes", "direction": "in", "ownership": "consumed"}
+      ]
+    }
+  ]
+}

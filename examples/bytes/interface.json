@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "library": "mbsdk_bytes",
+  "threading": "serialized",
+  "statuses": {"ok": 0, "invalid_argument": 1, "out_of_memory": 2},
+  "functions": [
+    {
+      "name": "mbsdk_bytes_transform",
+      "implementation": "mbsdk_bytes_transform_impl",
+      "returns": "status",
+      "params": [
+        {"name": "input", "type": "bytes", "direction": "in", "ownership": "borrowed"},
+        {"name": "output", "type": "bytes", "direction": "out", "ownership": "owned", "release": "mbsdk_bytes_free"}
+      ]
+    },
+    {
+      "name": "mbsdk_bytes_free",
+      "implementation": "mbsdk_bytes_free_impl",
+      "returns": "void",
+      "params": [
+        {"name": "data", "type": "bytes", "direction": "in", "ownership": "consumed"}
+      ]
+    }
+  ]
+}

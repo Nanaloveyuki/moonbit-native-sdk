@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Nanaloveyuki/moonbit-native-sdk-parsec-example"
+
+// Values
+pub fn parse_bytes(Bytes, ResultSlot) -> Int32
+
+pub fn read_error(AssignmentResult, ErrorOutput) -> Int32
+
+pub fn read_value(AssignmentResult, ValueOutput) -> Int32
+
+// Errors
+
+// Types and methods
+type AssignmentResult
+
+type ErrorOutput
+
+type ResultSlot
+
+type ValueOutput
+
+// Type aliases
+
+// Traits
