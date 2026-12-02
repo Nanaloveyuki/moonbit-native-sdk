@@ -25,14 +25,21 @@ function Clear-CoffExports([byte[]]$Data, [int]$Offset, [int]$Size) {
         $start = [BitConverter]::ToUInt32($Data, $header + 20)
         if ($start + $count -gt $Size) { throw 'Invalid COFF directive section.' }
 
+        $offset = $Offset + $start
+        if ($count -ge 3 -and $Data[$offset] -eq 0xef -and
+            $Data[$offset + 1] -eq 0xbb -and $Data[$offset + 2] -eq 0xbf) {
+            $offset += 3
+            $count -= 3
+        }
         $encoding = [Text.Encoding]::GetEncoding(28591)
-        $directives = $encoding.GetString($Data, $Offset + $start, $count)
+        $directives = $encoding.GetString($Data, $offset, $count)
         # Keep the archive index and other linker directives intact.
-        $filtered = [regex]::Replace($directives, '(?i)(?<![^\s\x00])[-/]EXPORT:(?:"[^"]*"|[^"\s\x00])+', {
+        $filtered = [regex]::Replace($directives, '(?:"(?:[^"\\\x00]|\\[^\x00])*"|[^"\s\x00])+', {
             param($match)
-            ' ' * $match.Length
+            if ($match.Value -match '^"?[-/]EXPORT:') { ' ' * $match.Length }
+            else { $match.Value }
         })
-        $null = $encoding.GetBytes($filtered, 0, $filtered.Length, $Data, $Offset + $start)
+        $null = $encoding.GetBytes($filtered, 0, $filtered.Length, $Data, $offset)
     }
 }
 
