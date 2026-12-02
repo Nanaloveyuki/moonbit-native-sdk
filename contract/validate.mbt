@@ -11,7 +11,7 @@ fn validate(manifest : Manifest, baseline~ : Bool) -> Unit raise ManifestError {
   if manifest.threading != "serialized" {
     raise InvalidManifest("threading must be serialized")
   }
-  validate_statuses(manifest.statuses)
+  validate_statuses(manifest.statuses, library)
   let by_name : Map[String, Function] = Map([])
   let symbols : Map[String, Bool] = Map([])
   for function in manifest.functions {
@@ -30,7 +30,10 @@ fn validate(manifest : Manifest, baseline~ : Bool) -> Unit raise ManifestError {
 }
 
 ///|
-fn validate_statuses(statuses : Map[String, Int32]) -> Unit raise ManifestError {
+fn validate_statuses(
+  statuses : Map[String, Int32],
+  library : String,
+) -> Unit raise ManifestError {
   if statuses.get("ok") != Some(0) ||
     statuses.get("invalid_argument") != Some(1) {
     raise InvalidManifest(
@@ -40,6 +43,12 @@ fn validate_statuses(statuses : Map[String, Int32]) -> Unit raise ManifestError 
   let by_value : Map[Int32, String] = Map([])
   for name, value in statuses {
     check_identifier(name, "statuses.\{name}")
+    let macro_name = "\{library}_\{name}"
+    if is_c_stdint_macro(macro_name) {
+      raise InvalidManifest(
+        "statuses.\{name} would redefine the C macro \{macro_name.to_upper()}",
+      )
+    }
     if value < 0 {
       raise InvalidManifest("statuses.\{name} must be nonnegative")
     }
@@ -49,6 +58,64 @@ fn validate_statuses(statuses : Map[String, Int32]) -> Unit raise ManifestError 
       )
     }
     by_value[value] = name
+  }
+}
+
+///|
+fn is_c_stdint_macro(name : String) -> Bool {
+  match name.split("_").collect() {
+    [
+      "int8"
+      | "int16"
+      | "int32"
+      | "int64"
+      | "intmax",
+      "min"
+      | "max"
+      | "width"
+      | "c",
+    ]
+    | [
+      "uint8"
+      | "uint16"
+      | "uint32"
+      | "uint64"
+      | "uintmax",
+      "max"
+      | "width"
+      | "c",
+    ]
+    | ["intptr" | "ptrdiff" | "wchar" | "wint", "min" | "max" | "width"]
+    | ["uintptr" | "size", "max" | "width"]
+    | ["sig", "atomic", "min" | "max" | "width"] => true
+    [
+      "int",
+      "least8"
+      | "least16"
+      | "least32"
+      | "least64"
+      | "fast8"
+      | "fast16"
+      | "fast32"
+      | "fast64",
+      "min"
+      | "max"
+      | "width",
+    ]
+    | [
+      "uint",
+      "least8"
+      | "least16"
+      | "least32"
+      | "least64"
+      | "fast8"
+      | "fast16"
+      | "fast32"
+      | "fast64",
+      "max"
+      | "width",
+    ] => true
+    _ => false
   }
 }
 
