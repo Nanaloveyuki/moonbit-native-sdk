@@ -16,6 +16,12 @@ ROOT = Path(__file__).resolve().parent.parent
 WINDOWS = sys.platform == "win32"
 RID = "win-x64" if WINDOWS else "linux-x64"
 SDK_FILES = ("sdk.h", "Native.cs", "abi.json")
+DUMPBIN_EXPORT_ROW = re.compile(
+    r"\s*\d+\s+(?:[0-9A-Fa-f]+\s+)?(?:"
+    r"(?P<forwarded>\S+)\s+\([^)]+\)|"
+    r"[0-9A-Fa-f]{8}\s+(?P<direct>\S+)(?:\s+.*)?"
+    r")\s*"
+)
 
 
 def tool(name, variable=None):
@@ -26,10 +32,10 @@ def tool(name, variable=None):
     return path
 
 
-def run(*args, cwd=None, env=None, capture=False, check=True):
+def run(*args, cwd=None, env=None, capture=False, check=True, encoding=None):
     command = [str(arg) for arg in args]
     return subprocess.run(
-        command, cwd=cwd, env=env, check=check, text=True,
+        command, cwd=cwd, env=env, check=check, text=True, encoding=encoding,
         stdout=subprocess.PIPE if capture else None,
     )
 
@@ -41,13 +47,14 @@ def moon_artifact(moon, module, target, package=None, env=None):
     ]
     if package:
         command.append(package)
-    result = run(*command, cwd=module, env=env, capture=True, check=False)
+    result = run(*command, cwd=module, env=env, capture=True, check=False, encoding="utf-8")
     artifacts = []
     for line in result.stdout.splitlines():
         if line.startswith("{"):
             message = json.loads(line)
             if message.get("$message_type") == "artifact":
-                artifacts.append(Path(message["path"]))
+                # Moon reports UTF-8 paths even when Python uses another filesystem encoding.
+                artifacts.append(Path(os.fsdecode(message["path"].encode("utf-8"))))
                 continue
         print(line, file=sys.stderr)
     result.check_returncode()
@@ -71,7 +78,7 @@ def link_sdk(archive, generated, ready, library, cc):
     else:
         run(
             cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-shared", "-fPIC", "-pthread", "-Wl,-z,defs",
-            f"-Wl,--version-script={generated / 'sdk.map'}", f"-Wl,-soname,{binary.name}",
+            "-Xlinker", f"--version-script={generated / 'sdk.map'}", f"-Wl,-soname,{binary.name}",
             generated / "sdk.c", archive, "-lm", "-ldl", "-o", binary,
         )
     return binary
@@ -80,7 +87,17 @@ def link_sdk(archive, generated, ready, library, cc):
 def verify_exports(binary, expected):
     if WINDOWS:
         output = run(tool("dumpbin"), "/nologo", "/exports", binary, capture=True).stdout
-        found = set(re.findall(r"^\s+\d+\s+[0-9A-Fa-f]+\s+[0-9A-Fa-f]+\s+(\S+)", output, re.M))
+        found, forwarded = set(), set()
+        for line in output.splitlines():
+            match = DUMPBIN_EXPORT_ROW.fullmatch(line)
+            if match is None:
+                continue
+            if name := match["forwarded"]:
+                forwarded.add(name)
+            else:
+                found.add(match["direct"])
+        if forwarded:
+            raise ValueError(f"{binary.name}: unexpected forwarded exports {sorted(forwarded)}")
     else:
         output = run(tool("nm"), "-D", "--defined-only", "-j", binary, capture=True).stdout
         found = set(output.splitlines())

@@ -31,6 +31,8 @@ python3 scripts/sdk.py build \
 
 Use `--package lib` if the module builds multiple artifacts. On Windows, run the same command with `py -3` and PowerShell line continuations or put it on one line. The publisher builds the foreign archive, links the wrapper, and checks the actual shared library export table against the ABI manifest.
 
+Give `--output` a directory dedicated to one SDK. Reusing it for the same library replaces the artifacts after validation. Existing unrelated files or a different SDK in that directory cause publication to stop.
+
 Pass `--baseline path/to/previous/abi.json` when publishing a compatible release. The following command checks an interface before building.
 
 ```sh
