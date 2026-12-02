@@ -1,6 +1,6 @@
 name = "Nanaloveyuki/moonbit-native-sdk"
 
-version = "0.1.0"
+version = "0.2.0"
 
 description = "Generate and verify C and .NET SDKs for MoonBit native libraries."
 

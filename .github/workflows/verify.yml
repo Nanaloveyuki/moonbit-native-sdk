@@ -82,3 +82,14 @@ jobs:
           if (Test-Path $released) {
             python scripts/verify_release.py --source-ref v0.1.0 --sdk-zip $released
           }
+      - name: Keep verified SDKs
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: sdk-${{ matrix.rid }}
+          path: |
+            _build/sdk/${{ matrix.rid }}/bytes/
+            _build/sdk/${{ matrix.rid }}/image/
+            _build/sdk/${{ matrix.rid }}/parsec/
+          if-no-files-found: error
+          retention-days: 7
