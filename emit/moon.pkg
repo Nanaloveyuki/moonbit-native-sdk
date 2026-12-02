@@ -1,3 +1,7 @@
 import {
   "Nanaloveyuki/moonbit-native-sdk/contract",
 }
+
+import {
+  "moonbitlang/core/quickcheck" @qc,
+} for "test"

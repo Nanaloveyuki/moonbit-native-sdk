@@ -11,6 +11,15 @@ fn statuses(manifest : @contract.Manifest) -> Array[(String, Int32)] {
 }
 
 ///|
+fn functions_by_name(
+  manifest : @contract.Manifest,
+) -> Array[@contract.Function] {
+  let functions = manifest.functions.copy()
+  functions.sort_by_key(function => function.name)
+  functions
+}
+
+///|
 pub fn header(manifest : @contract.Manifest) -> String {
   let out = StringBuilder()
   let lib = manifest.library
@@ -27,7 +36,7 @@ pub fn header(manifest : @contract.Manifest) -> String {
     out.write_string("#define \{status_name(lib, name)} \{code}\n")
   }
   out.write_string("\n/* Calls are serialized within this library. */\n")
-  for f in manifest.functions {
+  for f in functions_by_name(manifest) {
     for p in f.params {
       match (p.ownership, p.release) {
         (Some("owned"), Some(release)) =>
@@ -144,7 +153,8 @@ pub fn wrapper(manifest : @contract.Manifest) -> String {
     #|
   out.write_string(prelude + "\n\n")
   let library = manifest.library
-  for f in manifest.functions {
+  let functions = functions_by_name(manifest)
+  for f in functions {
     let result = if f.returns == "void" {
       "int32_t"
     } else {
@@ -153,7 +163,7 @@ pub fn wrapper(manifest : @contract.Manifest) -> String {
     let args = c_args(library, f, internal=true)
     out.write_string("extern \{result} \{f.implementation}(\{args});\n")
   }
-  for f in manifest.functions {
+  for f in functions {
     write_wrapper(out, library, f)
   }
   out.to_string()
@@ -173,7 +183,7 @@ pub fn pinvoke(manifest : @contract.Manifest) -> String {
       "    internal const int \{status_name(lib, name)} = \{code};\n",
     )
   }
-  for f in manifest.functions {
+  for f in functions_by_name(manifest) {
     out.write_string(
       "\n    [DllImport(\"\{lib}\", ExactSpelling = true, CallingConvention = CallingConvention.Cdecl)]\n" +
       "    internal static extern \{cs_scalar(f.returns)} \{f.name}(\{cs_args(f)});\n",
@@ -188,12 +198,16 @@ pub fn elf_exports(manifest : @contract.Manifest) -> String {
   if manifest.functions.is_empty() {
     return "{ local: *; };\n"
   }
-  let functions = manifest.functions.map(f => "    \{f.name};").join("\n")
+  let functions = functions_by_name(manifest)
+    .map(f => "    \{f.name};")
+    .join("\n")
   "{\n  global:\n\{functions}\n  local: *;\n};\n"
 }
 
 ///|
 pub fn windows_exports(manifest : @contract.Manifest) -> String {
-  let functions = manifest.functions.map(f => "    \{f.name}").join("\n")
+  let functions = functions_by_name(manifest)
+    .map(f => "    \{f.name}")
+    .join("\n")
   "EXPORTS\n\{functions}\n"
 }
