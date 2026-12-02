@@ -165,23 +165,26 @@ def install_sdk_files(source, output, artifacts, library):
             shutil.rmtree(transaction)
 
 
-def publish(generator, manifest, archive, output, cc, baseline=None):
+def prepare_sdk(generator, manifest, generated, baseline=None):
     if baseline:
         run(generator, "check", baseline, manifest)
-    with tempfile.TemporaryDirectory(prefix="moonbit-sdk-link-") as temp:
-        ready = Path(temp).resolve()
-        run(generator, "generate", manifest, ready)
-        abi = json.loads((ready / "abi.json").read_text(encoding="utf-8"))
-        library = abi["library"]
-        exports = {function["name"] for function in abi["functions"]}
-        if not exports:
-            raise ValueError("an SDK must export at least one function")
-        binary = link_sdk(archive, ready, ready, library, cc)
-        verify_exports(binary, exports)
-        artifacts = (*SDK_FILES, binary.name)
-        if WINDOWS:
-            artifacts += (f"{library}.lib",)
-        install_sdk_files(ready, output, artifacts, library)
+    generated.mkdir()
+    run(generator, "generate", manifest, generated)
+    abi = json.loads((generated / "abi.json").read_text(encoding="utf-8"))
+    if not abi["functions"]:
+        raise ValueError("an SDK must export at least one function")
+    return abi
+
+
+def publish(generated, abi, archive, output, cc):
+    library = abi["library"]
+    exports = {function["name"] for function in abi["functions"]}
+    binary = link_sdk(archive, generated, generated, library, cc)
+    verify_exports(binary, exports)
+    artifacts = (*SDK_FILES, binary.name)
+    if WINDOWS:
+        artifacts += (f"{library}.lib",)
+    install_sdk_files(generated, output, artifacts, library)
     print(f"{library} ({RID}) -> {output}", flush=True)
     return library
 
@@ -239,15 +242,20 @@ def verify_upgrade(generator, source, archive, old, output, cc, hosts, dotnet):
         "params": [],
     })
     manifest.write_text(json.dumps(interface), encoding="utf-8")
-    library = publish(generator, manifest, archive, output, cc, baseline)
+    generated = host.parent / "generated-upgrade"
+    abi = prepare_sdk(generator, manifest, generated, baseline)
+    library = publish(generated, abi, archive, output, cc)
     exercise_hosts(host, managed, output, library, dotnet)
     print("Previous C and .NET binaries loaded the compatible SDK without rebuilding", flush=True)
 
-    interface["functions"].pop()
-    interface["functions"].pop()
-    interface["functions"][0]["params"][1] = {
-        "name": "output", "type": "i32", "direction": "out",
-    }
+    removed = {"mbsdk_bytes_version", "mbsdk_bytes_free"}
+    interface["functions"] = [
+        function for function in interface["functions"] if function["name"] not in removed
+    ]
+    transform = next(function for function in interface["functions"] if function["name"] == "mbsdk_bytes_transform")
+    result_param = next(param for param in transform["params"] if param["name"] == "output")
+    result_param.clear()
+    result_param.update(name="output", type="i32", direction="out")
     manifest.write_text(json.dumps(interface), encoding="utf-8")
     check = run(generator, "check", baseline, manifest, capture=True, check=False)
     print(check.stdout, end="", flush=True)
@@ -284,18 +292,23 @@ def main():
         work = Path(temp).resolve()
         generator = moon_artifact(moon, ROOT, ROOT / "_build" / "sdk-tools" / RID, "cmd/main")
         if options.command == "build":
-            archive = build_archive(moon, options.module.resolve(), work / "archive", options.package, cc)
+            manifest = options.interface.resolve()
+            generated = work / "generated"
             baseline = options.baseline.resolve() if options.baseline else None
-            publish(generator, options.interface.resolve(), archive, output, cc, baseline)
+            abi = prepare_sdk(generator, manifest, generated, baseline)
+            archive = build_archive(moon, options.module.resolve(), work / "archive", options.package, cc)
+            publish(generated, abi, archive, output, cc)
             return
 
         dotnet = tool("dotnet", "DOTNET")
         for example in options.example or ("bytes", "image", "parsec"):
             source = ROOT / "examples" / example
             manifest = source / "interface.json"
+            generated = work / f"{example}-generated"
+            abi = prepare_sdk(generator, manifest, generated)
             archive = build_archive(moon, source, work / f"{example}-archive", None, cc)
             sdk = output / example
-            library = publish(generator, manifest, archive, sdk, cc)
+            library = publish(generated, abi, archive, sdk, cc)
             hosts = compile_hosts(source, sdk, library, work / f"{example}-hosts", cc, dotnet)
             exercise_hosts(*hosts, sdk, library, dotnet)
             print(f"{example}: independent C and .NET hosts passed", flush=True)
