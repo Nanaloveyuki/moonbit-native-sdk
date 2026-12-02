@@ -1,0 +1,84 @@
+name: Verify native SDK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MOONBIT_INSTALL_VERSION: "1.0.0-rc1+3c0520448"
+
+jobs:
+  native:
+    name: Native hosts (${{ matrix.rid }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            rid: linux-x64
+          - runner: windows-2022
+            rid: win-x64
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@2016bd2012dba4e32de620c46fe006a3ac9f0602 # v5.0.1
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install MoonBit on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install MoonBit on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'install-moonbit.ps1'
+          Invoke-WebRequest -Uri https://cli.moonbitlang.com/install/powershell.ps1 -OutFile $installer
+          & $installer
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $HOME '.moon/bin')
+      - name: Download the released SDK
+        if: github.repository == 'Nanaloveyuki/moonbit-native-sdk'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RID: ${{ matrix.rid }}
+        run: gh release download v0.1.0 --pattern "moonbit-native-sdk-0.1.0-$env:RID.zip" --dir $env:RUNNER_TEMP
+      - name: Check MoonBit, native hosts, and ABI compatibility
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($IsWindows) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+            if (-not $vs) { throw 'MSVC x64 tools are required' }
+            Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+            Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File scripts/test-strip-coff-exports.ps1
+          }
+          moon version --all
+          moon update
+          moon check --target native --deny-warn
+          moon test --target native
+          moon test --target wasm-gc contract
+          moon fmt --check
+          moon info --target native
+          git diff --exit-code
+          python -m unittest discover -s scripts -p 'test_sdk*.py'
+          python scripts/sdk.py verify
+          $released = Join-Path $env:RUNNER_TEMP "moonbit-native-sdk-0.1.0-$env:RID.zip"
+          if (Test-Path $released) {
+            python scripts/verify_release.py --source-ref v0.1.0 --sdk-zip $released
+          }
