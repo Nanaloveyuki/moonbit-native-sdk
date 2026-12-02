@@ -39,6 +39,16 @@ moon run --target native cmd/main -- check path/to/previous/abi.json path/to/int
 
 The standalone generator is also available via `moon run --target native cmd/main -- generate INTERFACE EXISTING_OUTPUT_DIR`. It emits the C wrapper and the linker export files along with the header, P/Invoke declarations, and ABI baseline.
 
+## Verify against a released SDK
+
+Use the SDK archive for your platform and the matching Git tag. This runs the original C and .NET host sources against the released libraries, builds the current libraries against the released baselines, then runs the same host binaries with the current libraries.
+
+```sh
+python3 scripts/verify_release.py --source-ref v0.1.0 --sdk-zip moonbit-native-sdk-0.1.0-linux-x64.zip
+```
+
+On Windows, use `py -3` and the `win-x64` archive. Pass `--example` to check a single SDK.
+
 ## Interface format
 
 Schema `1` requires a library name, `"threading": "serialized"`, named status codes, and a list of functions. Each function declares its public `name`, its `implementation` symbol, its return type, and its ordered `params`. Both public and implementation names use the library name followed by an underscore as a prefix. Parameters declare `name`, `type`, and `direction`.
