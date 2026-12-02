@@ -14,6 +14,25 @@
       ]
     },
     {
+      "name": "mbsdk_bytes_probe_scalars",
+      "implementation": "mbsdk_bytes_probe_scalars_impl",
+      "returns": "status",
+      "params": [
+        {"name": "value_i32", "type": "i32", "direction": "in"},
+        {"name": "value_f32", "type": "f32", "direction": "in"},
+        {"name": "value_u64", "type": "u64", "direction": "in"},
+        {"name": "value_f64", "type": "f64", "direction": "in"},
+        {"name": "value_u32", "type": "u32", "direction": "in"},
+        {"name": "value_i64", "type": "i64", "direction": "in"},
+        {"name": "result_i32", "type": "i32", "direction": "out"},
+        {"name": "result_f32", "type": "f32", "direction": "out"},
+        {"name": "result_u64", "type": "u64", "direction": "out"},
+        {"name": "result_f64", "type": "f64", "direction": "out"},
+        {"name": "result_u32", "type": "u32", "direction": "out"},
+        {"name": "result_i64", "type": "i64", "direction": "out"}
+      ]
+    },
+    {
       "name": "mbsdk_bytes_free",
       "implementation": "mbsdk_bytes_free_impl",
       "returns": "void",

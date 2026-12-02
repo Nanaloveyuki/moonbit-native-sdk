@@ -2,6 +2,8 @@
 package "Nanaloveyuki/native-sdk-bytes/lib"
 
 // Values
+pub fn probe_scalars(Int32, Float, UInt64, Double, UInt32, Int64, Pointer, Pointer, Pointer, Pointer, Pointer, Pointer) -> Int32
+
 pub fn release(Pointer, UInt64) -> Unit
 
 pub fn transform(Pointer, UInt64, Pointer, Pointer) -> Int32

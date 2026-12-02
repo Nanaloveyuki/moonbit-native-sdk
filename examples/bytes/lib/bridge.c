@@ -29,3 +29,16 @@ MOONBIT_FFI_EXPORT int32_t probe_copy_output(void *output, void *len, moonbit_by
 MOONBIT_FFI_EXPORT void probe_free_output(void *data) {
   free(data);
 }
+
+MOONBIT_FFI_EXPORT void probe_store_scalars(
+    int32_t value_i32, float value_f32, uint64_t value_u64, double value_f64,
+    uint32_t value_u32, int64_t value_i64,
+    void *result_i32, void *result_f32, void *result_u64, void *result_f64,
+    void *result_u32, void *result_i64) {
+  *(int32_t *)result_i32 = value_i32;
+  *(float *)result_f32 = value_f32;
+  *(uint64_t *)result_u64 = value_u64;
+  *(double *)result_f64 = value_f64;
+  *(uint32_t *)result_u32 = value_u32;
+  *(int64_t *)result_i64 = value_i64;
+}
