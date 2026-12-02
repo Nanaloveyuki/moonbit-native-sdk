@@ -1,3 +1,5 @@
+from contextlib import redirect_stderr
+import io
 import json
 import os
 from pathlib import Path
@@ -10,10 +12,11 @@ import sdk
 
 
 class NativeToolTests(unittest.TestCase):
-    def test_moon_artifact_path_is_utf8_regardless_of_locale(self):
+    def test_moon_artifact_path_is_utf8_with_localized_compiler_output(self):
         reported = str(Path("路径") / "adapter.a")
         artifact = Path(os.fsdecode(reported.encode("utf-8")))
-        payload = json.dumps(
+        diagnostic = "正在创建库 adapter.lib".encode("gbk")
+        payload = diagnostic + b"\n" + json.dumps(
             {"$message_type": "artifact", "path": reported}, ensure_ascii=False,
         ).encode("utf-8")
         real_run = subprocess.run
@@ -24,8 +27,10 @@ class NativeToolTests(unittest.TestCase):
                 sys.executable, "-c", f"import sys; sys.stdout.buffer.write({payload!r})",
             ], **kwargs)
 
-        with patch.object(sdk.subprocess, "run", side_effect=mock_moon):
+        log = io.StringIO()
+        with patch.object(sdk.subprocess, "run", side_effect=mock_moon), redirect_stderr(log):
             self.assertEqual(sdk.moon_artifact("moon", Path.cwd(), Path("target")), artifact)
+        self.assertIn("adapter.lib", log.getvalue())
 
     def test_linux_linker_keeps_commas_in_export_map_path(self):
         generated = Path("path, with comma")

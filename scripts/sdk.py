@@ -32,10 +32,10 @@ def tool(name, variable=None):
     return path
 
 
-def run(*args, cwd=None, env=None, capture=False, check=True, encoding=None):
+def run(*args, cwd=None, env=None, capture=False, check=True, encoding=None, errors=None):
     command = [str(arg) for arg in args]
     return subprocess.run(
-        command, cwd=cwd, env=env, check=check, text=True, encoding=encoding,
+        command, cwd=cwd, env=env, check=check, text=True, encoding=encoding, errors=errors,
         stdout=subprocess.PIPE if capture else None,
     )
 
@@ -47,7 +47,10 @@ def moon_artifact(moon, module, target, package=None, env=None):
     ]
     if package:
         command.append(package)
-    result = run(*command, cwd=module, env=env, capture=True, check=False, encoding="utf-8")
+    # Moon's JSON is UTF-8. Native compiler diagnostics can use a Windows code page.
+    result = run(
+        *command, cwd=module, env=env, capture=True, check=False, encoding="utf-8", errors="replace",
+    )
     artifacts = []
     for line in result.stdout.splitlines():
         if line.startswith("{"):
